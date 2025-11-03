@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Flappy Hakla</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body, html {
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    canvas {
+      border: 2px solid #000;
+      touch-action: manipulation;
+    }
+    #startBtn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 22px;
+      padding: 15px 25px;
+      background: #ffd500;
+      border: none;
+      border-radius: 10px;
+      font-weight: bold;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <button id="startBtn">Start Game</button>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = window.innerWidth, H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+
+    const bgImg = new Image(), birdImg = new Image(), poleImg = new Image(), gameOverImg = new Image();
+    bgImg.src = "bg.png";
+    birdImg.src = "hakla.png";
+    poleImg.src = "pole.png";
+    gameOverImg.src = "gameover.png";
+
+    const bgMusic = new Audio("Hakla.mp3");
+    const gameOverSound = new Audio("bgm.mp3");
+    bgMusic.loop = true;
+
+    let gameRunning = false;
+    let poles = [];
+    let score = 0;
+
+    const bird = { x: 60, y: H/2, w: 60, h: 45, gravity: 0.4, lift: -8, velocity: 0 };
+
+    function resetGame() {
+      bird.y = H / 2;
+      bird.velocity = 0;
+      poles = [];
+      score = 0;
+      gameRunning = true;
+      bgMusic.currentTime = 0;
+      bgMusic.play();
+      loop();
+    }
+
+    function spawnPole() {
+      const gap = 160;
+      const topH = Math.floor(Math.random() * (H - gap - 200)) + 50;
+      poles.push({
+        x: W,
+        top: topH,
+        bottom: topH + gap,
+        w: 70,
+      });
+    }
+
+    function draw() {
+      ctx.drawImage(bgImg, 0, 0, W, H);
+
+      // Bird
+      ctx.drawImage(birdImg, bird.x, bird.y, bird.w, bird.h);
+
+      // Poles
+      ctx.fillStyle = "#0f0";
+      poles.forEach(p => {
+        ctx.drawImage(poleImg, p.x, 0, p.w, p.top);
+        ctx.save();
+        ctx.translate(p.x + p.w, p.bottom);
+        ctx.scale(1, -1);
+        ctx.drawImage(poleImg, 0, 0, p.w, H - p.bottom);
+        ctx.restore();
+      });
+
+      // Score
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 28px Arial";
+      ctx.fillText(`Score: ${score}`, 20, 40);
+    }
+
+    function update() {
+      bird.velocity += bird.gravity;
+      bird.y += bird.velocity;
+
+      poles.forEach(p => {
+        p.x -= 3;
+        if (p.x + p.w < 0) {
+          poles.shift();
+          score++;
+        }
+      });
+
+      if (poles.length === 0 || poles[poles.length - 1].x < W - 250) spawnPole();
+
+      // Collisions
+      poles.forEach(p => {
+        if (
+          bird.x + bird.w > p.x && bird.x < p.x + p.w &&
+          (bird.y < p.top || bird.y + bird.h > p.bottom)
+        ) gameOver();
+      });
+
+      if (bird.y + bird.h > H || bird.y < 0) gameOver();
+    }
+
+    function gameOver() {
+      gameRunning = false;
+      bgMusic.pause();
+      gameOverSound.currentTime = 0;
+      gameOverSound.play();
+      ctx.drawImage(gameOverImg, 0, 0, W, H);
+      document.getElementById('startBtn').style.display = 'block';
+    }
+
+    function loop() {
+      if (!gameRunning) return;
+      ctx.clearRect(0, 0, W, H);
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Touch Control
+    window.addEventListener('touchstart', () => {
+      if (gameRunning) {
+        bird.velocity = bird.lift;
+      }
+    });
+
+    // Start Button
+    document.getElementById('startBtn').addEventListener('click', () => {
+      document.getElementById('startBtn').style.display = 'none';
+      resetGame();
+    });
+
+    // First tap start
+    document.addEventListener('touchend', () => {
+      if (!gameRunning) {
+        document.getElementById('startBtn').click();
+      }
+    });
+  </script>
+</body>
+</html>
